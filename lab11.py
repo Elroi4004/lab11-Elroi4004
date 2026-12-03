@@ -12,29 +12,49 @@ import socket
 
 async def gather_doubled(numbers):
     # Outline (write your plan here first):
-    #   ...
-    # TODO (Part 1, async): run one async task per number that returns n * 2, all
-    #   CONCURRENTLY with asyncio.gather, and return the results as a list in the same
-    #   order as `numbers`.
-    pass
+        #   1. helper coroutine: await a tiny sleep (so tasks can interleave), return n * 2
+    #   2. build one coroutine per number
+    #   3. await asyncio.gather(*coros); it returns results in input order
+    async def double(n: int) -> int:
+        await asyncio.sleep(0)
+        return n * 2
+
+    return list(await asyncio.gather(*[double(n) for n in numbers]))
 
 
 async def fastest(jobs):
     # Outline:
-    #   ...
-    # TODO (Part 2, async): `jobs` is a list of (label, delay) pairs. Start them all
-    #   concurrently - each one just does `await asyncio.sleep(delay)` - and return the
-    #   label of the FIRST job to finish. (Hint: asyncio.as_completed.)
-    pass
+        #   1. helper coroutine: sleep for `delay`, then return its label
+    #   2. start every job at once as a task
+    #   3. as_completed yields them in FINISH order, so the first one is the winner
+    #   4. cancel the rest so nothing keeps running, then return the winner
+    async def run(label: str, delay: float) -> str:
+        await asyncio.sleep(delay)
+        return label
+
+    if not jobs:
+        return None
+    tasks = [asyncio.create_task(run(label, delay)) for label, delay in jobs]
+    for finished in asyncio.as_completed(tasks):
+        winner: str = await finished
+        for t in tasks:
+            t.cancel()
+        return winner
 
 
 def echo_once(host, port, message):
     # Outline:
-    #   ...
-    # TODO (Part 3, sockets): open a TCP socket and connect to (host, port). Send
-    #   `message` (encode it to bytes first), receive the server's reply, and return it
-    #   as a string. (Hint: socket.socket, .connect, .sendall, .recv, .decode.)
-    pass
+        #   1. create a TCP socket (AF_INET, SOCK_STREAM)
+    #   2. connect to (host, port)
+    #   3. sendall the message encoded to bytes
+    #   4. recv the reply bytes
+    #   5. decode to str and return (the `with` block closes the socket)
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.connect((host, port))
+        sock.sendall(message.encode("utf-8"))
+        reply: bytes = sock.recv(4096)
+    return reply.decode("utf-8")
+
 
 
 def main():
